@@ -33,8 +33,12 @@ export const metadata: Metadata = {
   },
   robots: { index: true, follow: true },
   manifest: "/manifest.webmanifest",
-  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/apple-touch-icon.png" },
+  icons: { 
+    icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], 
+    apple: "/icon.svg" 
+  },
 };
+
 
 export const viewport: Viewport = {
   width: "device-width",

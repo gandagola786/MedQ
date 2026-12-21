@@ -1,1 +1,22 @@
-{"background_color": "#F7F5F0", "categories": ["education", "medical"], "description": "Clinical MCQ practice, timed mock exams, past papers and flashcards for FCPS Part 1.", "dir": "ltr", "display": "standalone", "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}, {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}, {"src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}], "id": "/", "lang": "en", "name": "MedQ \u2014 FCPS Part 1 MCQ Practice", "scope": "/", "short_name": "MedQ", "start_url": "/", "theme_color": "#C5A46D"}
+{
+  "background_color": "#F7F5F0",
+  "categories": ["education", "medical"],
+  "description": "Clinical MCQ practice, timed mock exams, past papers and flashcards for FCPS Part 1.",
+  "dir": "ltr",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "id": "/",
+  "lang": "en",
+  "name": "MedQ — FCPS Part 1 MCQ Practice",
+  "scope": "/",
+  "short_name": "MedQ",
+  "start_url": "/",
+  "theme_color": "#C5A46D"
+}

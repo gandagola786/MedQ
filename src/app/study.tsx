@@ -14,6 +14,8 @@ import {
   RotateCcw,
   Layers as LayersIcon,
   BookOpen as BookIcon,
+  LibraryBig,
+  ClipboardList,
   Search,
   Eye,
   Flame,
@@ -379,13 +381,20 @@ export function Study(c: any) {
                   );
                 })}
             </div>
-            {!subjectNames.length && <div className="card">Nothing published yet.</div>}
+            {!subjectNames.length && (
+              <div className="emptyState" role="status">
+                <LibraryBig size={40} aria-hidden="true" />
+                <h2>Nothing published yet</h2>
+                <p>Lessons and flashcards will appear here once they are available for this exam.</p>
+              </div>
+            )}
           </>
         ) : !card ? (
-          <div className="card stack center" role="status">
-            <h3>{flash ? "No flashcards available" : "No lessons available"}</h3>
+          <div className="emptyState" role="status">
+            <LibraryBig size={40} aria-hidden="true" />
+            <h2>{flash ? "No flashcards available" : "No lessons available"}</h2>
             <p>Nothing is ready in this subject yet. Choose another subject or try again later.</p>
-            <button onClick={reset}>Back to subjects</button>
+            <button className="outline" onClick={reset}>Back to subjects</button>
           </div>
         ) : card.locked ? (
           <LockBox go={go} />
@@ -596,7 +605,13 @@ export function Study(c: any) {
         <p>
           
         </p>
-        {!all.length && <div className="card">No published papers yet.</div>}
+        {!all.length && (
+          <div className="emptyState" role="status">
+            <ClipboardList size={40} aria-hidden="true" />
+            <h2>No published papers yet</h2>
+            <p>Past papers will appear here when they are added for this exam.</p>
+          </div>
+        )}
         {years.map((year: string) => (
           <div key={year} className="stack" style={{ marginTop: 24 }}>
             <h3 style={{ margin: 0 }}>{year}</h3>
