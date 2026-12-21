@@ -69,7 +69,8 @@ export function DialogHost() {
         className="dialogCard"
         role="alertdialog"
         aria-modal="true"
-        aria-label={req.title}
+        aria-labelledby="dialog-title"
+        aria-describedby="dialog-description"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === "Escape") close(req.input ? null : false);
@@ -84,8 +85,8 @@ export function DialogHost() {
         }}
       >
         <div className="dialogMark" aria-hidden="true"><span className="logoMed">Med</span><span className="logoQ">Q</span></div>
-        <h2>{req.title}</h2>
-        <p>{req.message}</p>
+        <h2 id="dialog-title">{req.title}</h2>
+        <p id="dialog-description">{req.message}</p>
         {req.input && (
           <input
             ref={inputRef}

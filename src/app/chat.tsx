@@ -165,7 +165,7 @@ export default function Chat({
           ))}
         </details>
       )}
-      <div ref={box} className="chatlog" aria-busy={loading}>
+      <div ref={box} className="chatlog" role="log" aria-label={`${current.title} messages`} aria-live="polite" aria-relevant="additions" aria-busy={loading} tabIndex={0}>
         {messages.length > n && (
           <button onClick={() => N(n + 30)}>Load older messages</button>
         )}
@@ -348,6 +348,15 @@ export default function Chat({
         <label
           title="Attach image or PDF"
           aria-label="Attach image or PDF"
+          role="button"
+          aria-disabled={busy}
+          tabIndex={busy ? -1 : 0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.currentTarget.querySelector<HTMLInputElement>('input[type="file"]')?.click();
+            }
+          }}
           style={{ cursor: busy ? "default" : "pointer" }}
         >
           <Paperclip aria-hidden="true" />
