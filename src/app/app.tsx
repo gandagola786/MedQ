@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Bell,
@@ -51,6 +52,7 @@ const protectedPages = [
   "verify-signup",
 ];
 export default function App({ first }: any) {
+  const router = useRouter();
   const admin = first === "manage",
     [page, setPage] = useState(first),
     [menu, M] = useState(""),
@@ -61,6 +63,8 @@ export default function App({ first }: any) {
     [exam, E] = useState(exams[0]),
     [quiz, V] = useState<any>(null),
     [loaded, L] = useState(false),
+    [loadError, LoadError] = useState(false),
+    [retrying, Retry] = useState(false),
     [toast, Z] = useState(""),
     [marks, J] = useState<string[]>([]),
     [count, B] = useState(0),
@@ -74,13 +78,15 @@ export default function App({ first }: any) {
     timer = useRef<any>(null),
     pending = useRef(Promise.resolve<any>(null)),
     after = useRef(""),
-    goRef = useRef<any>(null),
-    navTimer = useRef<any>(null);
-  function notify(msg: string) {
+    navTimer = useRef<any>(null),
+    hamburgerRef = useRef<HTMLButtonElement>(null),
+    primaryNavRef = useRef<HTMLElement>(null),
+    focusAfterNavigation = useRef(false);
+  const notify = useCallback((msg: string) => {
     Z(msg);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => Z(""), 4400);
-  }
+  }, []);
   async function api(action: string, data: any = {}) {
     try {
       const response = await fetch("/api/mediq", {
@@ -91,7 +97,7 @@ export default function App({ first }: any) {
       });
       const r = await response.json();
       if (!r.ok) {
-        notify(r.error);
+        if (action !== "load") notify(r.error);
         return null;
       }
       token.current = r.csrf;
@@ -105,28 +111,29 @@ export default function App({ first }: any) {
         K((old: any) => ({ ...old, Announcements: r.announcements }));
       if ("root" in r) A(r.root);
       if ("user" in r) {
-        if (r.user) r.user = { ...r.user, exam: exams[0] };
-        U(r.user);
+        const nextUser = r.user ? { ...r.user, exam: exams[0] } : r.user;
+        U(nextUser);
         if (
-          r.user &&
+          nextUser &&
           ["login", "register", "load", "profile"].includes(action)
         ) {
           E(exams[0]);
-          J(r.user.marks);
+          J(nextUser.marks);
         }
       }
       return r;
     } catch {
-      notify("Connection lost. Please check your network and try again.");
+      if (action !== "load")
+        notify("Connection lost. Please check your network and try again.");
       return null;
     }
   }
-  function go(path: string, p: any = null, push = true) {
+  const go = useCallback((path: string, p: any = null, push = true) => {
     M("");
     D(false);
     P(p);
     if (path === "demo" && !loaded) {
-      location.href = "/demo";
+      router.push("/demo");
       return;
     }
     if (path === "demo") {
@@ -145,41 +152,55 @@ export default function App({ first }: any) {
       );
     setPage(path);
     G((x) => x + 1);
+    focusAfterNavigation.current = path !== "quiz";
     window.scrollTo(0, 0);
     Nav(true);
     clearTimeout(navTimer.current);
     navTimer.current = setTimeout(() => Nav(false), 650);
-  }
-  goRef.current = go;
-  useEffect(() => {
-    const params = new URLSearchParams(location.search),
-      ref = params.get("ref");
-    if (ref) localStorage.setItem("ref", ref);
-    api("load").then((r) => {
+  }, [loaded, router, cat, quiz, first, notify]);
+  async function loadApp(retry = false) {
+    if (retry) Retry(true);
+    try {
+      const r = await api("load");
       L(true);
-      if (first === "demo") {
-        const list = r?.cat.Questions.filter(
+      LoadError(!r);
+      if (!retry && first === "demo") {
+        const list = r?.cat?.Questions?.filter(
           (q: any) => q.preview && !q.locked,
-        );
-        if (list?.length) {
+        ) || [];
+        if (list.length) {
           V(make(list.slice(0, 5), "Demo quiz"));
           setPage("quiz");
         } else go("practice");
       }
-      if (first === "quiz") {
+      if (!retry && first === "quiz") {
         if (r?.user?.current) V(r.user.current);
         else go("practice");
       }
-    });
+      return r;
+    } finally {
+      if (retry) Retry(false);
+    }
+  }
+  useEffect(() => {
+    const params = new URLSearchParams(location.search),
+      ref = params.get("ref");
+    if (ref) localStorage.setItem("ref", ref);
+    Promise.resolve().then(() => void loadApp());
     if ("serviceWorker" in navigator)
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     const pop = () => {
-      setPage(location.pathname.slice(1).replace(".php", "") || "home");
+      const path = location.pathname.slice(1).replace(".php", "") || "home";
+      setPage(path);
+      G((x) => x + 1);
+      focusAfterNavigation.current = path !== "quiz";
       M("");
       D(false);
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
+    // The app bootstrap reads the route's initial server-provided `first` once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -187,22 +208,25 @@ export default function App({ first }: any) {
       const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
       if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (!typing && e.key === "/")) {
         e.preventDefault();
-        goRef.current?.("search");
+        go("search");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [go]);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         M("");
-        D(false);
+        if (drawer) {
+          D(false);
+          requestAnimationFrame(() => hamburgerRef.current?.focus());
+        }
       }
     };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, []);
+  }, [drawer]);
   useEffect(() => {
     document.title =
       page === "home"
@@ -211,6 +235,23 @@ export default function App({ first }: any) {
             .replaceAll("-", " ")
             .replace(/\b\w/g, (c: string) => c.toUpperCase()) + " | MedQ";
   }, [page]);
+  useEffect(() => {
+    if (!focusAfterNavigation.current) return;
+    focusAfterNavigation.current = false;
+    if (page === "quiz") return;
+    const frame = requestAnimationFrame(() => {
+      const heading = document.querySelector<HTMLElement>(
+        "#main-content h1:not(.srOnly), #main-content h2",
+      );
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      } else {
+        document.getElementById("main-content")?.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [page, serial]);
   useEffect(() => {
     if (!user) return;
     const t = setInterval(() => {
@@ -280,7 +321,7 @@ export default function App({ first }: any) {
   }
   async function logout() {
     await pending.current;
-    if (await api("logout")) location.href = admin ? "/admin/login" : "/";
+    if (await api("logout")) router.replace(admin ? "/admin/login" : "/");
   }
   const props = {
     go,
@@ -333,7 +374,7 @@ export default function App({ first }: any) {
             menu === label || list.some((a) => a[1] === page) ? "active" : ""
           }
           aria-haspopup="true"
-          aria-expanded={drawer || menu === label}
+          aria-expanded={menu === label}
           aria-controls={menuId}
           onClick={() => M(menu === label ? "" : label)}
         >
@@ -386,8 +427,22 @@ export default function App({ first }: any) {
             <button aria-label="MedQ home" onClick={() => go("home")}>
               <Logo />
             </button>
-            {menu && <div className="cover" onClick={() => M("")} />}
-            <nav id="primary-nav" aria-label="Primary" className={drawer ? "open" : ""}>
+            {(menu || drawer) && (
+              <div
+                className="cover"
+                aria-hidden="true"
+                onClick={() => {
+                  M("");
+                  D(false);
+                }}
+              />
+            )}
+            <nav
+              ref={primaryNavRef}
+              id="primary-nav"
+              aria-label="Primary"
+              className={drawer ? "open" : ""}
+            >
               {menuGroup("Practice", tools.slice(0, 3))}
               {menuGroup("Study", user ? [...tools.slice(3), ["Bookmarks","bookmarks",Bookmark]] : tools.slice(3).filter((t:any)=>t[1]!=="revision"))}
               {tab("Pricing", "pricing")}
@@ -439,13 +494,20 @@ export default function App({ first }: any) {
                 </>
               )}
               <button
+                ref={hamburgerRef}
                 className="hamb"
                 aria-label={drawer ? "Close menu" : "Open menu"}
                 aria-expanded={drawer}
                 aria-controls="primary-nav"
                 onClick={() => {
-                  D(!drawer);
+                  const opening = !drawer;
+                  D(opening);
                   M("");
+                  if (opening)
+                    requestAnimationFrame(() =>
+                      primaryNavRef.current?.querySelector<HTMLElement>("button")?.focus(),
+                    );
+                  else hamburgerRef.current?.focus();
                 }}
               >
                 {drawer ? <X /> : <Menu />}
@@ -455,7 +517,25 @@ export default function App({ first }: any) {
         </header>
       )}
       <main id="main-content" tabIndex={-1} key={serial + page} className={(page === "home" ? "" : "workspace") + (focus ? " quizMode" : "")}>
-        {(page !== "home" || user || admin) && <h1 className="srOnly">{pageTitle}</h1>}
+        {(page !== "home" || user || admin) && <h1 className="srOnly" tabIndex={-1}>{pageTitle}</h1>}
+        {loadError && (
+          <div className={admin ? "wrap" : "content"}>
+            <div className="card hm-loadError" role="alert">
+              <div>
+                <strong>We couldn’t load your study data.</strong>
+                <p>Some questions and account details may be unavailable. Check your connection and try again.</p>
+              </div>
+              <button
+                className="outline"
+                disabled={retrying}
+                aria-busy={retrying}
+                onClick={() => void loadApp(true)}
+              >
+                {retrying ? "Retrying…" : "Retry"}
+              </button>
+            </div>
+          </div>
+        )}
         {page === "home" || loaded ? (
           <div className={page === "home" ? "" : admin ? "wrap" : "content"}>
             {view}
