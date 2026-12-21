@@ -169,15 +169,15 @@ export function Landing({ go, start, user: u, cat, count, choose, settings }: an
             <button className="hm-subjectMain" onClick={() => go("practice", { subject: x })}>
               <span className="subjectMono">{x.slice(0,2)}</span><h3>{x}</h3>
               <small>{done}/{rows.length} attempted · {rows.length ? Math.round((100*done)/rows.length) : 0}%</small>
-              <progress value={done} max={Math.max(1, rows.length)} />
+              <progress aria-label={`${x} question progress`} value={done} max={Math.max(1, rows.length)} />
             </button>
             {!!chapters.length && (
-              <button className="hm-chapterToggle" aria-expanded={open} onClick={() => setOpenSubject(open ? "" : x)}>
+              <button className="hm-chapterToggle" aria-expanded={open} aria-controls={open ? `chapters-${x.replace(/[^a-zA-Z0-9_-]/g, "-")}` : undefined} onClick={() => setOpenSubject(open ? "" : x)}>
                 {open ? "Hide chapters" : `${chapters.length} chapter${chapters.length===1?"":"s"}`} <ChevronDown size={15} className={open ? "hm-chevUp" : ""}/>
               </button>
             )}
             {open && (
-              <div className="hm-chapters">
+              <div id={`chapters-${x.replace(/[^a-zA-Z0-9_-]/g, "-")}`} className="hm-chapters" role="region" aria-label={`${x} chapters`}>
                 {chapters.map((c: any) => (
                   <button key={c.ch} className="hm-chapterRow" onClick={() => go("practice", { subject: x, chapter: c.ch })}>
                     <span className="hm-chapterName">{c.ch}<small>{c.done}/{c.total} attempted{c.acc !== null ? ` · ${c.acc}% correct` : ""}</small></span>

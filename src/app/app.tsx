@@ -341,7 +341,7 @@ export default function App({ first }: any) {
           <ChevronDown size={15} aria-hidden="true" />
         </button>
         {(drawer || menu === label) && (
-          <div className="pop" id={menuId} aria-label={label + " menu"}>
+          <div className="pop" id={menuId} role="group" aria-label={label + " menu"}>
             {list.map(([l, p, Icon]) => (
               <button key={p} onClick={() => go(p)}>
                 {Icon && <Icon size={19} />}
@@ -378,6 +378,7 @@ export default function App({ first }: any) {
     );
   return (
     <>
+      <a className="skipLink" href="#main-content">Skip to main content</a>
       {!admin && !focus && navigating && <div className="hm-topProgress" role="progressbar" aria-label="Loading page"><span/></div>}
       {!admin && !focus && (
         <header>
@@ -453,14 +454,14 @@ export default function App({ first }: any) {
           </div>
         </header>
       )}
-      <main key={serial + page} className={(page === "home" ? "" : "workspace") + (focus ? " quizMode" : "")}>
-        {(page !== "home" || user) && !admin && <h1 className="srOnly">{pageTitle}</h1>}
+      <main id="main-content" tabIndex={-1} key={serial + page} className={(page === "home" ? "" : "workspace") + (focus ? " quizMode" : "")}>
+        {(page !== "home" || user || admin) && <h1 className="srOnly">{pageTitle}</h1>}
         {page === "home" || loaded ? (
           <div className={page === "home" ? "" : admin ? "wrap" : "content"}>
             {view}
           </div>
         ) : (
-          <div className="hm-skeleton" aria-busy="true" aria-label="Loading MedQ">
+          <div className="hm-skeleton" role="status" aria-busy="true" aria-label="Loading MedQ">
             <span className="hm-skel hm-skelTitle"/><span className="hm-skel hm-skelLine"/>
             <div className="hm-skelGrid"><span className="hm-skel hm-skelCard"/><span className="hm-skel hm-skelCard"/><span className="hm-skel hm-skelCard"/></div>
           </div>

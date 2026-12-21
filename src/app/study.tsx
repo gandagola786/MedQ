@@ -391,7 +391,7 @@ export function Study(c: any) {
                 {cards.filter((x: any) => verdicts[x.id] === "review").length} to review again
               </small>
             </div>
-            <progress value={pos + 1} max={cards.length} />
+            <progress aria-label={`Flashcard ${pos + 1} of ${cards.length}`} value={pos + 1} max={cards.length} />
             {(() => {
               const due = cards.filter((x: any) => verdicts[x.id] === "review" || (((x.due || x.nextReview) ?? Infinity) <= Date.now() && verdicts[x.id] !== "know"));
               return (
@@ -524,12 +524,12 @@ export function Study(c: any) {
                 </div>
               ))}
             </details>
-            <div className="sv9-readWrap" aria-label={`Reading progress ${readPct}%`}>
+            <div className="sv9-readWrap" role="group" aria-label={`Reading progress ${readPct}%`}>
               <div className="row between" style={{ alignItems: "center" }}>
                 <small><strong>Lesson {pos + 1} of {cards.length}</strong></small>
                 <small className="sv9-readPct">{readPct}% read</small>
               </div>
-              <div className="sv9-readBar"><div className="sv9-readFill" style={{ width: readPct + "%" }} /></div>
+              <div className="sv9-readBar" role="progressbar" aria-label="Lesson reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={readPct} aria-valuetext={`${readPct}% read`}><div className="sv9-readFill" aria-hidden="true" style={{ width: readPct + "%" }} /></div>
             </div>
             <article ref={learnRef} className="card stack" style={{ lineHeight: 1.75, padding: "clamp(18px, 4vw, 36px)" }}>
               <small>{subject} / {card.parent || card.chapter || "Lessons"} / {card.title}</small>
@@ -1111,7 +1111,9 @@ export function Quiz(c: any) {
   const [shownPct, SetPct] = useState(0),
     [loaded, Load] = useState<Record<string, any>>({}),
     [error, ErrorState] = useState(false), [loadSlow, SetLoadSlow] = useState(false), [retryNonce, SetRetryNonce] = useState(0),
-    loading = useRef(new Set<string>());
+    loading = useRef(new Set<string>()),
+    questionHeadingRef = useRef<HTMLHeadingElement>(null),
+    resultHeadingRef = useRef<HTMLHeadingElement>(null);
   const list = q.ids.map(
       (id: string) =>
         loaded[id] || qs.find((x: any) => x.id === id) || { id, locked: true },
@@ -1146,6 +1148,13 @@ export function Quiz(c: any) {
   const rows = wrong ? missed : list,
     pos = Math.min(q.pos, rows.length - 1),
     item = rows[pos];
+  useEffect(() => {
+    if (done && !review) {
+      resultHeadingRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (item?.options) questionHeadingRef.current?.focus({ preventScroll: true });
+  }, [item?.id, item?.options, done, review, wrong]);
   useEffect(() => {
     if (!item || item.locked || error) return;
     const offset = item.options ? pos + 1 : pos;
@@ -1210,7 +1219,7 @@ export function Quiz(c: any) {
       </div>
     );
   if (!item.options && (!done || review))
-    return <div className="card quizLoading" aria-busy="true"><strong>Loading questions…</strong>{loadSlow && <><span>This is taking longer than usual.</span><button className="primary" onClick={() => { loading.current.clear(); SetLoadSlow(false); SetRetryNonce((n:number)=>n+1); }}>Retry now</button></>}</div>;
+    return <div className="card quizLoading" role="status" aria-busy="true"><strong>Loading questions…</strong>{loadSlow && <><span>This is taking longer than usual.</span><button className="primary" onClick={() => { loading.current.clear(); SetLoadSlow(false); SetRetryNonce((n:number)=>n+1); }}>Retry now</button></>}</div>;
   const picked = q.choices[item.id],
     answered = picked != null,
     show = done || (!q.timed && answered),
@@ -1237,7 +1246,7 @@ export function Quiz(c: any) {
           <div className="resultRing" style={{ ["--p" as any]: shownPct }}>
             <div><span>{shownPct}%</span><small>score</small></div>
           </div>
-          <h3 className="resultTitle">{percent >= 75 ? "Excellent, Doctor." : percent >= 60 ? "Passed — well done." : percent >= 40 ? "Getting closer." : "Every mistake is a lesson."}</h3>
+          <h2 ref={resultHeadingRef} tabIndex={-1} className="resultTitle">{percent >= 75 ? "Excellent, Doctor." : percent >= 60 ? "Passed — well done." : percent >= 40 ? "Getting closer." : "Every mistake is a lesson."}</h2>
           <p className="muted" style={{margin:0}}>{score} of {list.length} correct · {attempted} attempted</p>
           <div className="resultStats">
             <div><b>{score}</b><span>Correct</span></div>
@@ -1270,11 +1279,15 @@ export function Quiz(c: any) {
           <ArrowLeft size={17}/> {done ? "Results" : user ? "Save & exit" : "Exit"}
         </button>
         <strong className="quizTitle">{q.title}</strong>
-        <span className={"timerPill" + (q.timed && left < 60 ? " urgent" : "")}>
-          <Clock size={16} /> {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}{q.timed ? " left" : ""}
+        <span
+          className={"timerPill" + (q.timed && left < 60 ? " urgent" : "")}
+          role="timer"
+          aria-label={`${q.timed ? "Time remaining" : "Elapsed time"}: ${Math.floor(left / 60)} minutes ${left % 60} seconds`}
+        >
+          <Clock size={16} aria-hidden="true" /> {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}{q.timed ? " left" : ""}
         </span>
       </div>
-      <div className="quizProgress" aria-label={`Question ${pos + 1} of ${rows.length}`}>
+      <div className="quizProgress" role="progressbar" aria-label="Quiz progress" aria-valuemin={1} aria-valuemax={rows.length} aria-valuenow={pos + 1} aria-valuetext={`Question ${pos + 1} of ${rows.length}`}>
         <div className="quizProgressFill" style={{ width: `${rows.length ? ((pos + 1) / rows.length) * 100 : 0}%` }} />
       </div>
       <div className="quizMeta">
@@ -1283,13 +1296,13 @@ export function Quiz(c: any) {
       </div>
       <details className="paletteBox">
         <summary>Question palette · {attempted}/{list.length} answered</summary>
-        <div className="palette" aria-label="Question palette">
+        <div className="palette" role="group" aria-label="Question palette">
           {rows.map((x: any, i: number) => (
-            <button key={x.id} className={"palBtn" + (i === pos ? " current" : "") + (q.choices[x.id] != null ? " answered" : "") + (marks.includes(x.id) ? " flagged" : "")} onClick={() => move(i)} aria-label={"Question " + (i + 1)}>{i + 1}</button>
+            <button key={x.id} className={"palBtn" + (i === pos ? " current" : "") + (q.choices[x.id] != null ? " answered" : "") + (marks.includes(x.id) ? " flagged" : "")} onClick={() => move(i)} aria-current={i === pos ? "step" : undefined} aria-label={"Question " + (i + 1)}>{i + 1}</button>
           ))}
         </div>
       </details>
-      <div className="card stack quizCard" key={item.id}>
+      <div className="card stack quizCard" key={item.id} role="region" aria-labelledby="quiz-question-title">
         <div className="quizCardHead">
           <nav className="quizCrumb" aria-label="Breadcrumb">
             <span className="crumbShort">{item.topic || item.chapter || item.subject || "FCPS Part 1"}</span>
@@ -1311,7 +1324,7 @@ export function Quiz(c: any) {
             <button onClick={async () => { if (!user) return go("login"); if (reason && (await api("report", { item: item.id, reason }))) { notify("Report submitted"); F(false); B(""); } }}>Send report</button>
           </div>
         )}
-        <h3 className="vignette">{item.stem}</h3>
+        <h2 id="quiz-question-title" ref={questionHeadingRef} tabIndex={-1} className="vignette">{item.stem}</h2>
         {item.images?.map((i: any) => (
           <figure key={i.caption}><img loading="lazy" decoding="async" src={i.url} alt={i.caption} /><figcaption>{i.caption}</figcaption></figure>
         ))}
@@ -1320,6 +1333,7 @@ export function Quiz(c: any) {
           <button key={i}
             className={"option " + (show && i === item.correct ? "good" : picked === i ? (show ? "bad" : "selected") : "") + (show && picked !== i && i !== item.correct ? " dim" : "")}
             aria-pressed={picked === i}
+            aria-keyshortcuts={`${"ABCDE"[i]} ${i + 1}`}
             onClick={() => { if (show) return; save({ ...q, choices: { ...q.choices, [item.id]: i } }); if (!q.timed) setTimeout(() => document.querySelector(".explanation")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 160); }}>
             <b className="letterBadge">{"ABCDE"[i]}</b>
             <span className="optionText">{x}{item.pictures?.[i] && <img loading="lazy" decoding="async" src={item.pictures[i]} alt={x} />}</span>
