@@ -110,10 +110,12 @@ export default function Member(c: any) {
     optional = false,
     value?: string,
   ) {
+    const inputId = "member-field-" + name;
     return (
-      <label>
-        {label}
+      <div className="memberField">
+        <label htmlFor={inputId}>{label}</label>
         <input
+          id={inputId}
           required={!optional}
           name={name}
           type={type === "password" && showPw ? "text" : type}
@@ -161,12 +163,18 @@ export default function Member(c: any) {
           }
         />
         {type === "password" && (
-          <button type="button" className="pwToggle" onClick={() => SP(!showPw)}>
+          <button
+            type="button"
+            className="pwToggle"
+            aria-pressed={showPw}
+            aria-controls={inputId}
+            onClick={() => SP(!showPw)}
+          >
             {showPw ? "Hide password" : "Show password"}
           </button>
         )}
         {fieldError(name)}
-      </label>
+      </div>
     );
   }
   function validate(action: string, f: any) {

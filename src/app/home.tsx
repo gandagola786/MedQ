@@ -89,7 +89,7 @@ export function Landing({ go, start, user: u, cat, count, choose, settings }: an
       <section className="hero simpleHero"><div className="wrap heroGrid">
         <div className="heroCopy">
         <p className="kicker"><span className="kickerRule"/>FCPS Part 1 · CPSP Pakistan</p>
-        <h1>Prepare <em>smarter</em> for FCPS Part 1.</h1>
+        <h1 tabIndex={-1}>Prepare <em>smarter</em> for FCPS Part 1.</h1>
         <p className="lead">Subject-wise FCPS Part 1 MCQs with explanations and exam pearls.</p>
         <div className="row heroCtas">
           <button className="primary big" onClick={() => go("register")}>Start practising <ArrowRight size={18}/></button>
@@ -207,7 +207,9 @@ export function Public({
   const [message, set] = useState(""),
     [email, E] = useState(user?.email || ""),
     [sent, Sent] = useState(false),
-    [name, N] = useState(user?.name || "");
+    [name, N] = useState(user?.name || ""),
+    [contactBusy, ContactBusy] = useState(false),
+    [contactError, ContactError] = useState("");
   function wa(t: string) {
     if (!s.whatsapp)
       return notify(
@@ -224,8 +226,8 @@ export function Public({
   }
   if (page === "contact")
     return sent ? (
-      <div className="card stack narrow center">
-        <CheckCircle2 size={44} />
+      <div className="card stack narrow center" role="status">
+        <CheckCircle2 size={44} aria-hidden="true" />
         <h2>Message sent</h2>
         <p>We will reply by email.</p>
         <button className="primary" onClick={() => go("home")}>Back home</button>
@@ -233,34 +235,49 @@ export function Public({
     ) : (
       <form
         className="card stack narrow"
+        aria-busy={contactBusy}
         onSubmit={async (e) => {
           e.preventDefault();
-          if (await api("contact", { name, email, message })) Sent(true);
+          if (contactBusy) return;
+          if (!name.trim() || !email.trim() || !message.trim()) {
+            ContactError("Enter your name, email address and message.");
+            return;
+          }
+          ContactError("");
+          ContactBusy(true);
+          try {
+            if (await api("contact", { name: name.trim(), email: email.trim(), message: message.trim() })) {
+              Sent(true);
+            } else {
+              ContactError("We couldn’t send your message. Your text is still here—please try again.");
+            }
+          } finally {
+            ContactBusy(false);
+          }
         }}
       >
         <h2>Contact us</h2>
-        
         <label>
           Name
-          <input required value={name} onChange={(e) => N(e.target.value)} />
+          <input autoComplete="name" maxLength={150} required value={name} onChange={(e) => { N(e.target.value); ContactError(""); }} />
         </label>
         <label>
           Email
-          <input type="email" required value={email} onChange={(e) => E(e.target.value)} />
+          <input autoComplete="email" type="email" maxLength={254} required value={email} onChange={(e) => { E(e.target.value); ContactError(""); }} />
         </label>
         <label>
           Message
-          <textarea required value={message} onChange={(e) => set(e.target.value)} />
+          <textarea maxLength={2000} required value={message} onChange={(e) => { set(e.target.value); ContactError(""); }} />
         </label>
-        <button className="primary">
-          <MessageCircle /> Send message
+        {contactError && <p className="notice" role="alert">{contactError}</p>}
+        <button className="primary" disabled={contactBusy} aria-busy={contactBusy}>
+          {contactBusy ? "Sending…" : <><MessageCircle aria-hidden="true" /> Send message</>}
         </button>
         {!!s.whatsapp && (
-          <button type="button" onClick={() => message.trim() ? wa(name + ": " + message) : notify("Write your message first.")}>
+          <button type="button" disabled={contactBusy} onClick={() => message.trim() ? wa(name + ": " + message) : notify("Write your message first.")}>
             Or message on WhatsApp
           </button>
         )}
-        
       </form>
     );
   if (page === "privacy" || page === "terms")

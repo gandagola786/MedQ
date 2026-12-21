@@ -334,11 +334,12 @@ export function Study(c: any) {
       try {
       const a = rows.filter((r) => belongs(r, "subject", x));
       if (!a.length) return c.notify("No cards in this subject yet.");
-      if (a[0].locked) { S(x); D(a); return; }
+      const accessible = a.filter((r) => !r.locked);
+      if (!accessible.length) { S(x); D(a); P(0); H(false); return; }
       const r = await c.api(flash ? "flashcards-load" : "lesson", {
-        ids: a.map((v) => v.id),
+        ids: accessible.map((v) => v.id),
       });
-      if (r) { S(x); D(r.items); P(0); H(false); V({}); }
+      if (r) { S(x); D(Array.isArray(r.items) ? r.items : []); P(0); H(false); V({}); }
       } finally { setBusyKey(""); }
     };
     return (
@@ -380,7 +381,13 @@ export function Study(c: any) {
             </div>
             {!subjectNames.length && <div className="card">Nothing published yet.</div>}
           </>
-        ) : !card || card.locked ? (
+        ) : !card ? (
+          <div className="card stack center" role="status">
+            <h3>{flash ? "No flashcards available" : "No lessons available"}</h3>
+            <p>Nothing is ready in this subject yet. Choose another subject or try again later.</p>
+            <button onClick={reset}>Back to subjects</button>
+          </div>
+        ) : card.locked ? (
           <LockBox go={go} />
         ) : flash ? (
           <div className="stack" style={{ maxWidth: 720, margin: "0 auto", width: "100%" }}>
@@ -723,6 +730,7 @@ export function Study(c: any) {
         type="button"
         key={x}
         className={"chip " + (on ? "selected" : "")}
+        aria-pressed={on}
         onClick={click}
       >
         {x} {n != null && <small>{n}</small>}
@@ -778,7 +786,18 @@ export function Study(c: any) {
   const wrongQs = (qs || []).filter((q: any) => wrongIds.includes(q.id)),
     wrongRetry = wrongQs.filter((q: any) => !q.locked);
   const weakSubject = (() => { const m: Record<string,{a:number,w:number}> = {}; (qs||[]).forEach((q:any)=>{ const a=previous[q.id]; if(!a||!q.subject) return; m[q.subject]=m[q.subject]||{a:0,w:0}; m[q.subject].a++; if(a.right===false)m[q.subject].w++; }); const r=Object.entries(m).filter(([,v])=>v.a>=3&&v.w>0).sort((x,y)=>y[1].w/y[1].a-x[1].w/x[1].a)[0]; return r?{name:r[0],pct:Math.round(r[1].w/r[1].a*100)}:null; })();
-  const pickMatch = (x:string)=>x.toLowerCase().includes(pickQ.trim().toLowerCase());
+  const pickMatch = (x: string) =>
+      x.toLowerCase().includes(pickQ.trim().toLowerCase()),
+    subjectNames = unique(bank.map((q: any) => q.subject)),
+    searchableSubjects = subjectNames.filter(
+      (x: string) =>
+        pickMatch(x) ||
+        unique(
+          bank
+            .filter((q: any) => belongs(q, "subject", x))
+            .map((q: any) => q.chapter),
+        ).some(pickMatch),
+    );
   return (
     <>
       <h2>
@@ -969,8 +988,8 @@ export function Study(c: any) {
             <>
               <h3>Subject</h3>
               <div className="subjCards">
-                <button type="button" className={"subjCard"+(!subject?" on":"")} onClick={reset}><span className="subjIcon">All</span><span className="subjMain"><strong>All subjects</strong><small>{bank.filter((r:any)=>!r.locked).length} free · {bank.length} total</small></span></button>
-                {uniq(bank,"subject").filter(pickMatch).map((x:string)=>{const all=bank.filter((r:any)=>belongs(r,"subject",x));const done=all.filter((r:any)=>previous[r.id]);const ok=done.filter((r:any)=>previous[r.id]?.right).length;const acc=done.length?Math.round(ok/done.length*100):null;const free=all.filter((r:any)=>!r.locked).length;return (
+                <button type="button" className={"subjCard"+(!subject?" on":"")} aria-pressed={!subject} onClick={reset}><span className="subjIcon">All</span><span className="subjMain"><strong>All subjects</strong><small>{bank.filter((r:any)=>!r.locked).length} free · {bank.length} total</small></span></button>
+                {searchableSubjects.map((x:string)=>{const all=bank.filter((r:any)=>belongs(r,"subject",x));const done=all.filter((r:any)=>previous[r.id]);const ok=done.filter((r:any)=>previous[r.id]?.right).length;const acc=done.length?Math.round(ok/done.length*100):null;const free=all.filter((r:any)=>!r.locked).length;return (
                   <button type="button" key={x} className={"subjCard"+(x===subject?" on":"")} aria-pressed={x===subject} onClick={()=>{reset();S(x);}}>
                     <span className="subjIcon">{x.slice(0,2)}</span>
                     <span className="subjMain"><strong>{x}</strong>
@@ -979,6 +998,12 @@ export function Study(c: any) {
                     {acc!==null?<span className="accRing" style={{background:`conic-gradient(${acc>=70?"#4c7a57":"#c8a45d"} ${acc*3.6}deg,#e7e2d4 0)`}}><span>{acc}%<small>ACC</small></span></span>:<span className="accRing empty"><span>—<small>ACC</small></span></span>}
                   </button>)})}
               </div>
+              {pickQ.trim() && !searchableSubjects.length && (
+                <div className="notice" role="status">
+                  <span>No subjects or chapters match “{pickQ.trim()}”.</span>
+                  <button type="button" onClick={() => setPickQ("")}>Clear search</button>
+                </div>
+              )}
             </>
           )}
           {subject && (
@@ -1002,7 +1027,7 @@ export function Study(c: any) {
                   C([]);
                   T([]);
                 })}
-                {chap.filter(pickMatch).map((x) =>
+                {chap.filter((x) => !pickQ.trim() || pickMatch(subject) || pickMatch(x)).map((x) =>
                   chip(
                     x,
                     chapters.includes(x),
@@ -1107,7 +1132,8 @@ export function Quiz(c: any) {
     [wrong, W] = useState(false),
     [time, Tick] = useState(Date.now()),
     [report, F] = useState(false),
-    [reason, B] = useState("");
+    [reason, B] = useState(""),
+    [reportBusy, ReportBusy] = useState(false);
   const [shownPct, SetPct] = useState(0),
     [loaded, Load] = useState<Record<string, any>>({}),
     [error, ErrorState] = useState(false), [loadSlow, SetLoadSlow] = useState(false), [retryNonce, SetRetryNonce] = useState(0),
@@ -1189,8 +1215,8 @@ export function Quiz(c: any) {
       const idx = "12345".indexOf(e.key) >= 0 ? "12345".indexOf(e.key) : "abcde".indexOf(e.key.toLowerCase());
       if (idx >= 0 && idx < it.options.length && !done && q.choices[it.id] == null)
         save({ ...q, choices: { ...q.choices, [it.id]: idx } });
-      if (e.key === "ArrowRight" && pos < rows.length - 1) save({ ...q, pos: pos + 1 }, done);
-      if (e.key === "ArrowLeft" && pos > 0) save({ ...q, pos: pos - 1 }, done);
+      if (e.key === "ArrowRight" && pos < rows.length - 1) move(pos + 1);
+      if (e.key === "ArrowLeft" && pos > 0) move(pos - 1);
       if (e.key === "Enter" && !(done && !review)) {
         // Let Enter activate a focused control natively, except an answer
         // option (already chosen/locked), where Enter means "next".
@@ -1228,6 +1254,7 @@ export function Quiz(c: any) {
   function move(n: number) {
     save({ ...q, pos: n }, done);
     F(false);
+    B("");
     window.scrollTo(0, 0);
   }
   if (done && !review) {
@@ -1319,10 +1346,38 @@ export function Quiz(c: any) {
           </div>
         </div>
         {report && (
-          <div className="row">
-            <input placeholder="Describe the issue" aria-label="Describe the issue" value={reason} onChange={(e) => B(e.target.value)} />
-            <button onClick={async () => { if (!user) return go("login"); if (reason && (await api("report", { item: item.id, reason }))) { notify("Report submitted"); F(false); B(""); } }}>Send report</button>
-          </div>
+          <form
+            className="row quizReportForm"
+            aria-busy={reportBusy}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (reportBusy || !reason.trim()) return;
+              if (!user) return go("login");
+              ReportBusy(true);
+              try {
+                if (await api("report", { item: item.id, reason: reason.trim() })) {
+                  notify("Report submitted");
+                  F(false);
+                  B("");
+                }
+              } finally {
+                ReportBusy(false);
+              }
+            }}
+          >
+            <input
+              placeholder="Describe the issue"
+              aria-label="Describe the issue"
+              value={reason}
+              maxLength={1000}
+              required
+              disabled={reportBusy}
+              onChange={(e) => B(e.target.value)}
+            />
+            <button className="outline" type="submit" disabled={reportBusy || !reason.trim()}>
+              {reportBusy ? "Sending…" : "Send report"}
+            </button>
+          </form>
         )}
         <h2 id="quiz-question-title" ref={questionHeadingRef} tabIndex={-1} className="vignette">{item.stem}</h2>
         {item.images?.map((i: any) => (

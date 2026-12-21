@@ -171,7 +171,13 @@ export default function Chat({
         )}
         {loading && !messages.length ? (
           <p>Loading messages…</p>
-        ) : !messages.length ? null : search.trim() && !shown.length ? (
+        ) : !messages.length ? (
+          <p role="status">
+            {search.trim()
+              ? "No messages yet to search in this room."
+              : "No messages yet. Start the conversation."}
+          </p>
+        ) : search.trim() && !shown.length ? (
           <p>
             No messages match “{search.trim()}”.{" "}
             <button onClick={() => S("")}>Clear search</button>
@@ -371,11 +377,24 @@ export default function Chat({
               e.target.value = "";
               if (!f) return;
               if (f.size > 1000000) return notify("Choose a file under 1 MB.");
-              if (f.type === "application/pdf") {
-                const r = new FileReader();
-                r.onload = () => F({ url: r.result, name: f.name });
-                r.readAsDataURL(f);
-              } else F({ url: await image(f), name: f.name });
+              const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name),
+                isImage = f.type.startsWith("image/") || /\.(?:jpe?g|png|gif|webp|avif|heic)$/i.test(f.name);
+              if (!isPdf && !isImage) return notify("Choose an image or PDF file.");
+              if (isPdf) {
+                const reader = new FileReader();
+                reader.onload = () => {
+                  if (typeof reader.result === "string") F({ url: reader.result, name: f.name });
+                  else notify("That PDF could not be read. Try another file.");
+                };
+                reader.onerror = () => notify("That PDF could not be read. Try another file.");
+                reader.readAsDataURL(f);
+              } else {
+                try {
+                  F({ url: await image(f), name: f.name });
+                } catch {
+                  notify("That image could not be prepared. Try a different image.");
+                }
+              }
             }}
           />
         </label>
